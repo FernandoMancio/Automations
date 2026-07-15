@@ -1,0 +1,101 @@
+############################################################################
+# Extrator de páginas com intervalos de PDF                                #
+# Padrão padrão: pula 2, extrai 2, pula 4, extrai 2, pula 4, extrai 2, ... #
+############################################################################
+
+import sys
+import os
+
+try:
+    from pypdf import PdfReader, PdfWriter
+except ImportError:
+    print("Instalando dependência pypdf...")
+    os.system("pip install pypdf --break-system-packages -q")
+    from pypdf import PdfReader, PdfWriter
+
+
+# ============================================================
+#  CONFIGURAÇÕES — edite aqui para mudar o padrão de extração
+# ============================================================
+
+# Caminhos dos arquivos — edite aqui
+ARQUIVO_ENTRADA = r'C:\your_path\pdf_to_read.pdf'
+ARQUIVO_SAIDA   = r'C:\Users\your_path\pdf_read.pdf'
+
+# Quantas páginas pular ANTES da primeira extração
+PULO_INICIAL = 2
+
+# Quantas páginas extrair em cada bloco
+PAGINAS_POR_BLOCO = 2
+
+# Quantas páginas pular ENTRE cada bloco extraído
+PULO_ENTRE_BLOCOS = 4
+
+# ============================================================
+
+
+def calcular_paginas(total_paginas: int) -> list[int]:
+    paginas_selecionadas = []
+    pos = PULO_INICIAL  # começa após o pulo inicial
+
+    while pos < total_paginas:
+        # Extrai o bloco atual
+        for i in range(PAGINAS_POR_BLOCO):
+            if pos + i < total_paginas:
+                paginas_selecionadas.append(pos + i)
+
+        # Avança para o próximo bloco: pula o bloco atual + o intervalo
+        pos += PAGINAS_POR_BLOCO + PULO_ENTRE_BLOCOS
+
+    return paginas_selecionadas
+
+
+def extrair_paginas(arquivo_entrada: str, arquivo_saida: str) -> None:
+    """Lê o PDF de entrada, extrai as páginas calculadas e salva o resultado."""
+
+    if not os.path.exists(arquivo_entrada):
+        print(f"Arquivo não encontrado: {arquivo_entrada}")
+        sys.exit(1)
+
+    reader = PdfReader(arquivo_entrada)
+    total = len(reader.pages)
+    print(f"Arquivo: {arquivo_entrada}")
+    print(f"   Total de páginas: {total}")
+    print(f"   Padrão: pula {PULO_INICIAL} → extrai {PAGINAS_POR_BLOCO} "
+          f"→ pula {PULO_ENTRE_BLOCOS} → extrai {PAGINAS_POR_BLOCO} → ...")
+
+    indices = calcular_paginas(total)
+
+    if not indices:
+        print("Nenhuma página foi selecionada com as configurações atuais.")
+        sys.exit(0)
+
+    # Mostra os intervalos de forma legível (números de página reais, 1-based)
+    blocos = []
+    i = 0
+    while i < len(indices):
+        inicio = indices[i]
+        fim = inicio
+        while i + 1 < len(indices) and indices[i + 1] == indices[i] + 1:
+            i += 1
+            fim = indices[i]
+        blocos.append(f"{inicio + 1}–{fim + 1}" if inicio != fim else str(inicio + 1))
+        i += 1
+
+    print(f"\n Páginas selecionadas ({len(indices)} no total):")
+    print("   " + ", ".join(blocos))
+
+    # Monta o PDF de saída
+    writer = PdfWriter()
+    for idx in indices:
+        writer.add_page(reader.pages[idx])
+
+    with open(arquivo_saida, "wb") as f:
+        writer.write(f)
+
+    tamanho_mb = os.path.getsize(arquivo_saida) / (1024 * 1024)
+    print(f"\n Salvo em: {arquivo_saida}  ({tamanho_mb:.2f} MB)")
+
+
+if __name__ == "__main__":
+    extrair_paginas(ARQUIVO_ENTRADA, ARQUIVO_SAIDA)
