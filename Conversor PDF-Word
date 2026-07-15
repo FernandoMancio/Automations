@@ -1,0 +1,70 @@
+# com dificuldades de ler alguns pdfs devido a baixa qualidade.
+from pdf2image import convert_from_path
+import pytesseract
+pytesseract.pytesseract.tesseract_cmd = r"C:\Users\your_user\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Tesseract-OCR\tesseract.exe"
+from docx import Document
+import os
+import time
+import datetime
+
+# Hora de início do processo
+x = datetime.datetime.now()
+x = x.strftime("%H:%M:%S")
+print(f'Início do processamento: {x}')
+
+conv = r'folder_name'
+
+# Caminhos
+poppler_path = r"C:\Users\your_user\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Poppler\poppler-24.08.0\Library\bin"
+pasta_pdfs = r"C:\Users\your_path\PDFs\\" + str(conv)
+pasta_saida = r"C:\Users\your_path\PDFs\\" + str(conv) + "\\Word"
+
+# Cria a pasta de saída, se não existir
+if not os.path.exists(pasta_saida):
+    os.makedirs(pasta_saida)
+
+resultados_pdfs = {}
+
+# Marca o tempo inicial do script
+tempo_inicial_total = time.time()
+
+# Lista todos os arquivos PDF na pasta
+for arquivo in os.listdir(pasta_pdfs):
+    if arquivo.endswith(".pdf"):
+        pdf_path = os.path.join(pasta_pdfs, arquivo)
+        nome_arquivo_sem_ext = os.path.splitext(arquivo)[0]  # Remove a extensão .pdf
+        word_path = os.path.join(pasta_saida, f"{nome_arquivo_sem_ext}.docx")  # Caminho do arquivo Word
+
+        # Converte o PDF em imagens
+        try:
+            imagens = convert_from_path(pdf_path, poppler_path=poppler_path)
+        except Exception as e:
+            print(f"Erro ao processar {arquivo}: {e}")
+            continue
+
+        # Cria um novo documento Word
+        doc = Document()
+        texto_completo = ""
+
+        # Processa todas as páginas do PDF
+        for i, imagem in enumerate(imagens):
+            # Extrai o texto da imagem usando OCR
+            texto = pytesseract.image_to_string(imagem, lang='por')
+            texto_completo += f"Página {i + 1}:\n{texto}\n\n"
+
+        # Adiciona o texto ao documento Word
+        doc.add_paragraph(texto_completo)
+
+        # Salva o documento Word
+        try:
+            doc.save(word_path)
+            print(f"Arquivo {arquivo} convertido e salvo")
+        except Exception as e:
+            print(f"Erro ao salvar {word_path}: {e}")
+
+# Calcula o tempo total de execução
+tempo_final_total = time.time()
+tempo_execucao = (tempo_final_total - tempo_inicial_total) / 60
+print(f"Tempo total de execução: {tempo_execucao:.2f} minutos")
+
+print("Processamento concluído!")
